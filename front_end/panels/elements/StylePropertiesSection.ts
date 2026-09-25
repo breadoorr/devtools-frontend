@@ -58,6 +58,7 @@ import * as PanelsCommon from '../common/common.js';
 import * as ElementsComponents from './components/components.js';
 import {formatSpecificitySummary, getSpecificityBreakdownLines} from './CSSSpecificityBreakdown.js';
 import {ElementsPanel} from './ElementsPanel.js';
+import * as OpenInIDE from './OpenInIDE.js';
 import stylePropertiesTreeOutlineStyles from './stylePropertiesTreeOutline.css.js';
 import {
   type Context,
@@ -393,6 +394,7 @@ interface SectionBodyInput {
   hasHeaderText: boolean;
   hasRule: boolean;
   isImplicitNestedRule: boolean;
+  openInIDEButton: HTMLElement|null;
   selectorClass: string;
   selectorKey: number;
   selectorText: string;
@@ -426,7 +428,7 @@ const renderSectionBody = (input: SectionBodyInput, output: ViewOutput, target: 
              'styles-section-title': true,
              'styles-selector': input.hasRule,
            })}
-           ?hidden=${input.isImplicitNestedRule}>${renderSelectorContainerContent(
+           ?hidden=${input.isImplicitNestedRule}>${input.openInIDEButton ?? nothing}${renderSelectorContainerContent(
                input.indent, input.nestingLevel, input.isImplicitNestedRule, input.collapsed, input.inactive,
                input.propertiesId, input.selectorClass, input.selectorKey, input.selectorText, input.selectors,
                input.hasHeaderText, input.onToggleCollapsed, input.onSelectorMouseEnter, input.onSelectorMouseLeave,
@@ -556,6 +558,7 @@ export class StylePropertiesSection {
   #selectorKey = 0;
   #noAffect = false;
   #showAllText: string|null = null;
+  readonly #openInIDEButton: HTMLElement|null;
 
   constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles,
               style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number,
@@ -592,6 +595,7 @@ export class StylePropertiesSection {
         this.navigable = !rule.header.isAnonymousInlineStyleSheet();
       }
     }
+    this.#openInIDEButton = OpenInIDE.createOpenInIDEButton(this);
     if (this.navigable) {
       this.element.classList.add('navigable');
     }
@@ -644,6 +648,7 @@ export class StylePropertiesSection {
       hasHeaderText: headerText.length > 0,
       hasRule: Boolean(rule),
       isImplicitNestedRule: headerText.length === 0 && rule instanceof SDK.CSSRule.CSSStyleRule,
+      openInIDEButton: this.#openInIDEButton,
       selectorClass: this.selectorClassName(),
       selectorKey: this.#selectorKey,
       selectorText: this.#editingSelectorText ?? headerText,
@@ -2115,6 +2120,12 @@ export class StylePropertiesSection {
       Host.InspectorFrontendHost.InspectorFrontendHostInstance.copyText(allDeclarationText);
     }, {jslogContext: 'copy-all-declarations'});
 
+    const selectorElement = target.closest('.simple-selector');
+    const selectorIndex = selectorElement ? this.elementToSelectorIndex.get(selectorElement) : undefined;
+    const linkElement = target.closest('.devtools-link') ?? undefined;
+    if (!target.closest('.webkit-css-property') && !linkElement) {
+      OpenInIDE.appendOpenInIDEContextMenuItem(contextMenu, this, {selectorIndex});
+    }
     void contextMenu.show();
   }
 
