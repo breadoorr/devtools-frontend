@@ -57,6 +57,7 @@ import * as PanelsCommon from '../common/common.js';
 import * as ElementsComponents from './components/components.js';
 import {formatSpecificitySummary, getSpecificityBreakdownLines} from './CSSSpecificityBreakdown.js';
 import {ElementsPanel} from './ElementsPanel.js';
+import * as OpenInIDE from './OpenInIDE.js';
 import stylePropertiesTreeOutlineStyles from './stylePropertiesTreeOutline.css.js';
 import {
   type Context,
@@ -424,6 +425,10 @@ export interface ViewInput {
   onSelectorClick: (navigateSelectorIndex?: number) => boolean;
   onShowAll: () => void;
   onNewRule: () => void;
+  /** CSS to Source: optional "Open in IDE" button rendered at the start of the rule header. */
+  openInIDEButton?: HTMLElement|null;
+  /** CSS to Source: appends extra items (such as "Open in IDE") to the section context menu. */
+  onAppendContextMenuItems?: (contextMenu: UI.ContextMenu.ContextMenu, target: Element) => void;
 }
 
 export interface ViewOutput {
@@ -458,7 +463,7 @@ export const DEFAULT_VIEW = (input: ViewInput, output: ViewOutput, target: HTMLE
              'styles-section-title': true,
              'styles-selector': input.hasRule,
            })}
-           ?hidden=${input.isImplicitNestedRule}>${renderSelectorContainerContent(
+           ?hidden=${input.isImplicitNestedRule}>${input.openInIDEButton ?? nothing}${renderSelectorContainerContent(
                input.indent, input.nestingLevel, input.isImplicitNestedRule, input.collapsed, input.inactive,
                input.propertiesId, input.selectorClass, input.selectorKey, input.selectorText, input.selectors,
                input.hasHeaderText, input.onToggleCollapsed, input.onSelectorMouseEnter, input.onSelectorMouseLeave,
@@ -529,6 +534,9 @@ export const DEFAULT_VIEW = (input: ViewInput, output: ViewOutput, target: HTMLE
             contextMenu.clipboardSection().appendItem(
                 i18nString(UIStrings.copyAllDeclarations), input.onCopyAllDeclarations,
                 {jslogContext: 'copy-all-declarations'});
+            if (event.target instanceof Element) {
+              input.onAppendContextMenuItems?.(contextMenu, event.target);
+            }
             void contextMenu.show();
           },
           mousedown: input.onMouseDown,
@@ -658,6 +666,7 @@ export class StylePropertiesSection {
   #visible = true;
   #noAffect = false;
   #showAllText: string|null = null;
+  #openInIDEButton: HTMLElement|null = null;
 
   constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles,
               style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number,
@@ -693,6 +702,7 @@ export class StylePropertiesSection {
     this.hoverableSelectorsMode = false;
     this.#isCollapsed = false;
     this.updateAncestorRuleList();
+    this.#openInIDEButton = OpenInIDE.createOpenInIDEButton(this);
 
     this.#performRender();
     this.propertiesTreeOutline =
@@ -764,6 +774,8 @@ export class StylePropertiesSection {
       onSelectorClick: this.#onSelectorClick,
       onShowAll: this.#onShowAll,
       onNewRule: this.#onNewRule,
+      openInIDEButton: this.#openInIDEButton,
+      onAppendContextMenuItems: this.#onAppendContextMenuItems,
     },
                this.#viewOutput, this.element);
   }
@@ -792,6 +804,16 @@ export class StylePropertiesSection {
       this.handleSelectorClick(navigateSelectorIndex);
   readonly #onSelectorMouseLeave = (): void => this.onMouseOutSelector();
   readonly #onToggleCollapsed = (): void => this.#toggleCollapsed();
+  readonly #onAppendContextMenuItems = (contextMenu: UI.ContextMenu.ContextMenu, target: Element): void => {
+    if (target.closest('.webkit-css-property') || target.closest('.devtools-link')) {
+      return;
+    }
+    const selectorElement = target.closest('.simple-selector');
+    const selectorElementIndex =
+        selectorElement ? [...this.selectorElement.querySelectorAll('.simple-selector')].indexOf(selectorElement) : -1;
+    const selectorIndex = selectorElementIndex >= 0 ? selectorElementIndex : undefined;
+    OpenInIDE.appendOpenInIDEContextMenuItem(contextMenu, this, {selectorIndex});
+  };
 
   readonly #onSelectorMouseEnter = (): void => {
     if (this.styleInternal.parentRule instanceof SDK.CSSRule.CSSStyleRule) {

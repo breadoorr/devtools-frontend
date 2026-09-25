@@ -98,6 +98,7 @@
   padding-left: var(--top-level-indent);
   clear: both;
   min-height: var(--sys-size-7);
+  position: relative;
 
   .webkit-css-property {
     /* Outdent the first line of top-level properties to compensate for .tree-outline > li padding-left. */
@@ -113,6 +114,20 @@
       margin-left: 0;
     }
   }
+}
+
+.tree-outline li > .webkit-css-property > .open-in-ide-button {
+  margin-inline-end: 2px;
+  vertical-align: top;
+  opacity: 0%;
+  pointer-events: none;
+}
+
+.tree-outline li:hover > .webkit-css-property > .open-in-ide-button,
+.tree-outline li:focus-within > .webkit-css-property > .open-in-ide-button,
+.tree-outline li > .webkit-css-property > .open-in-ide-button:focus-visible {
+  opacity: 100%;
+  pointer-events: auto;
 }
 
 ol:not(.tree-outline) {
