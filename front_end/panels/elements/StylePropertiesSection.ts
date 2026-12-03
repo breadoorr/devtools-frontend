@@ -2230,7 +2230,9 @@ export class StylePropertiesSection {
 
   private appendOpenInIDEContextMenuItem(contextMenu: UI.ContextMenu.ContextMenu, target: Element): void {
     const selectorElement = target.closest('.simple-selector');
-    const selectorIndex = selectorElement ? this.elementToSelectorIndex.get(selectorElement) : undefined;
+    const selectorElementIndex =
+        selectorElement ? [...this.selectorElement.querySelectorAll('.simple-selector')].indexOf(selectorElement) : -1;
+    const selectorIndex = selectorElementIndex >= 0 ? selectorElementIndex : undefined;
     const linkElement = target.closest('.devtools-link') ?? undefined;
     if (!target.closest('.webkit-css-property') && !linkElement) {
       OpenInIDE.appendOpenInIDEContextMenuItem(contextMenu, this, {selectorIndex});
