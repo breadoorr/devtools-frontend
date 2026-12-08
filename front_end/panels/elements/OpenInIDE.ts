@@ -645,10 +645,9 @@ async function angularComponentFunctionSource(
     if (!details?.location) {
       return null;
     }
-    const uiLocation =
-        await Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance().rawLocationToUILocation(
-            details.location);
-    if (uiLocation?.isIgnoreListed()) {
+    const debuggerWorkspaceBinding = Bindings.DebuggerWorkspaceBinding.DebuggerWorkspaceBinding.instance();
+    const uiLocation = await debuggerWorkspaceBinding.rawLocationToUILocation(details.location);
+    if (uiLocation?.isIgnoreListed(debuggerWorkspaceBinding.ignoreListManager)) {
       return null;
     }
     const scriptURL = details.location.script()?.sourceURL;
@@ -746,7 +745,7 @@ async function componentSourceLocations(node: SDK.DOMModel.DOMNode, result: unkn
     const rawLocation = debuggerModel?.createRawLocationByURL(
         candidate.url, candidate.lineNumber, candidate.columnNumber);
     const uiLocation = rawLocation ? await debuggerWorkspaceBinding.rawLocationToUILocation(rawLocation) : null;
-    if (uiLocation?.isIgnoreListed()) {
+    if (uiLocation?.isIgnoreListed(debuggerWorkspaceBinding.ignoreListManager)) {
       continue;
     }
     const location = uiLocation ? {
@@ -847,7 +846,7 @@ async function nodeCreationLocation(node: SDK.DOMModel.DOMNode|null): Promise<Op
           columnNumber: uiLocation.columnNumber ?? 0,
         };
         firstLocation ??= mappedLocation;
-        if (!uiLocation.isIgnoreListed()) {
+        if (!uiLocation.isIgnoreListed(debuggerWorkspaceBinding.ignoreListManager)) {
           return mappedLocation;
         }
       } else if (!firstLocation && frame.url) {
