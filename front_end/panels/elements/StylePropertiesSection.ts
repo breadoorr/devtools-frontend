@@ -57,6 +57,7 @@ import * as PanelsCommon from '../common/common.js';
 import * as ElementsComponents from './components/components.js';
 import {formatSpecificitySummary, getSpecificityBreakdownLines} from './CSSSpecificityBreakdown.js';
 import {ElementsPanel} from './ElementsPanel.js';
+import * as OpenInIDE from './OpenInIDE.js';
 import stylePropertiesTreeOutlineStyles from './stylePropertiesTreeOutline.css.js';
 import {
   type Context,
@@ -394,6 +395,7 @@ export interface ViewInput {
   onCopySelector: () => void;
   onCopyRule: () => void;
   onCopyAllDeclarations: () => void;
+  onAppendContextMenuItems: (contextMenu: UI.ContextMenu.ContextMenu, target: Element) => void;
   onMouseDown: () => void;
   onSectionClick: (target: SectionClickTarget) => 'none' | 'consume' | 'consume-prevent-default';
   onMouseMove: (hasCtrlOrMeta: boolean, pageX: number, pageY: number) => void;
@@ -409,6 +411,7 @@ export interface ViewInput {
   hasRule: boolean;
   /** Whether the rule is a nested rule without a selector, whose header is shown in the ancestor rules. */
   isImplicitNestedRule: boolean;
+  openInIDEButton: HTMLElement|null;
   selectorClass: string;
   /** Changes when the selector stops being edited, so that the edited element is recreated. */
   selectorKey: number;
@@ -458,7 +461,7 @@ export const DEFAULT_VIEW = (input: ViewInput, output: ViewOutput, target: HTMLE
              'styles-section-title': true,
              'styles-selector': input.hasRule,
            })}
-           ?hidden=${input.isImplicitNestedRule}>${renderSelectorContainerContent(
+           ?hidden=${input.isImplicitNestedRule}>${input.openInIDEButton ?? nothing}${renderSelectorContainerContent(
                input.indent, input.nestingLevel, input.isImplicitNestedRule, input.collapsed, input.inactive,
                input.propertiesId, input.selectorClass, input.selectorKey, input.selectorText, input.selectors,
                input.hasHeaderText, input.onToggleCollapsed, input.onSelectorMouseEnter, input.onSelectorMouseLeave,
@@ -529,6 +532,9 @@ export const DEFAULT_VIEW = (input: ViewInput, output: ViewOutput, target: HTMLE
             contextMenu.clipboardSection().appendItem(
                 i18nString(UIStrings.copyAllDeclarations), input.onCopyAllDeclarations,
                 {jslogContext: 'copy-all-declarations'});
+            if (event.target instanceof Element) {
+              input.onAppendContextMenuItems(contextMenu, event.target);
+            }
             void contextMenu.show();
           },
           mousedown: input.onMouseDown,
@@ -657,6 +663,7 @@ export class StylePropertiesSection {
   #visible = true;
   #noAffect = false;
   #showAllText: string|null = null;
+  readonly #openInIDEButton: HTMLElement|null;
 
   constructor(stylesContainer: StylesContainer, matchedStyles: SDK.CSSMatchedStyles.CSSMatchedStyles,
               style: SDK.CSSStyleDeclaration.CSSStyleDeclaration, sectionIdx: number,
@@ -688,6 +695,7 @@ export class StylePropertiesSection {
         this.navigable = !rule.header.isAnonymousInlineStyleSheet();
       }
     }
+    this.#openInIDEButton = OpenInIDE.createOpenInIDEButton(this);
 
     this.hoverableSelectorsMode = false;
     this.#isCollapsed = false;
@@ -732,6 +740,7 @@ export class StylePropertiesSection {
       onCopySelector: this.#onCopySelector,
       onCopyRule: this.#onCopyRule,
       onCopyAllDeclarations: this.#onCopyAllDeclarations,
+      onAppendContextMenuItems: this.#onAppendContextMenuItems,
       onMouseDown: this.#onMouseDown,
       onSectionClick: this.#onSectionClick,
       onMouseMove: this.#onMouseMove,
@@ -748,6 +757,7 @@ export class StylePropertiesSection {
       hasHeaderText: headerText.length > 0,
       hasRule: Boolean(rule),
       isImplicitNestedRule: headerText.length === 0 && rule instanceof SDK.CSSRule.CSSStyleRule,
+      openInIDEButton: this.#openInIDEButton,
       selectorClass: this.selectorClassName(),
       selectorKey: this.#selectorKey,
       selectorText: this.#editingSelectorText ?? headerText,
@@ -779,6 +789,8 @@ export class StylePropertiesSection {
     Host.InspectorFrontendHost.InspectorFrontendHostInstance.copyText(
         this.formatLeadingProperties().allDeclarationText);
   };
+  readonly #onAppendContextMenuItems = (contextMenu: UI.ContextMenu.ContextMenu, target: Element): void =>
+      this.appendOpenInIDEContextMenuItem(contextMenu, target);
   readonly #onMouseDown = (): void => this.handleEmptySpaceMouseDown();
   readonly #onSectionClick = (target: SectionClickTarget): 'none'|'consume'|'consume-prevent-default' =>
       this.handleSectionClick(target);
@@ -2214,6 +2226,15 @@ export class StylePropertiesSection {
     }
     this.startEditingAtFirstPosition();
     return true;
+  }
+
+  private appendOpenInIDEContextMenuItem(contextMenu: UI.ContextMenu.ContextMenu, target: Element): void {
+    const selectorElement = target.closest('.simple-selector');
+    const selectorIndex = selectorElement ? this.elementToSelectorIndex.get(selectorElement) : undefined;
+    const linkElement = target.closest('.devtools-link') ?? undefined;
+    if (!target.closest('.webkit-css-property') && !linkElement) {
+      OpenInIDE.appendOpenInIDEContextMenuItem(contextMenu, this, {selectorIndex});
+    }
   }
 
   formatLeadingProperties(): {
